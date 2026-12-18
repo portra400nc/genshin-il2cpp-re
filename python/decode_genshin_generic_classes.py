@@ -2,10 +2,10 @@
 """Decode the generic definition and arguments of every generic-instance Il2CppType in the matched Genshin build.
 
 A kind-0x15 Il2CppType stores an index into the runtime generic-class list.
-The metadata initializer at RVA 0x53F750 builds that list in order from an
-8-byte table in startup-metadata.dat: the generic type definition, then an
-int32 generic-instance index. The table offset and length come from the
-embedded header's +0x6C and +0xF0 fields.
+The metadata initializer at RVA 0x4A4E70 builds that list in order, in its
+callee at RVA 0x4A7030, from an 8-byte table in startup-metadata.dat: the
+generic type definition, then an int32 generic-instance index. The table
+offset and length come from the embedded header's +0xF4 and +0x60 fields.
 """
 
 import argparse
@@ -14,7 +14,7 @@ import struct
 from pathlib import Path
 
 from decode_genshin_strings import EXE_SHA256, HEADER_FILE_OFFSET, sha256
-from inspect_genshin_images import STARTUP_SHA256, s32
+from inspect_genshin_images import STARTUP_SHA256, s32, sx32, u32
 from inspect_genshin_types import EXPECTED_TYPE_COUNT, MAX_STATIC_TYPE_INDEX, TYPE_ARRAY_FILE_OFFSET
 
 
@@ -23,15 +23,15 @@ GENERIC_INSTANCE_KIND = 0x15
 KINDS_WITH_DEFINITION = (0x11, 0x12)
 
 # Generic class index -> (definition, argument definitions), from the
-# exporter's generic types, which the 7.1 build's Deck logs named: IList<UICharInfo>, IList<UILineInfo>,
+# exporter's generic types: IList<UICharInfo>, IList<UILineInfo>,
 # List<Dropdown.OptionData>, ExecuteEvents.EventFunction<ISelectHandler> and
 # UnityEvent<Vector2>.
 ANCHORS = {
-    0xD44: (1250, [2718]),
-    0xD59: (1250, [2719]),
-    0x13A9: (1255, [3485]),
-    0x164B: (3645, [3634]),
-    0x1522: (2604, [2533]),
+    0xD71: (1251, [2737]),
+    0xD86: (1251, [2738]),
+    0x13E4: (1256, [3509]),
+    0x1686: (3669, [3658]),
+    0x155D: (2623, [2552]),
 }
 
 
@@ -62,9 +62,9 @@ def main() -> None:
     startup = args.startup_metadata.read_bytes()
     instances = json.loads(args.generic_insts.read_text())["instances"]
     header = exe[HEADER_FILE_OFFSET : HEADER_FILE_OFFSET + 0x210]
-    table = (s32(header, 0x6C) ^ 0x511D9E20) & M32
-    count = (s32(header, 0xF0) >> 3) ^ 0x0C041BE3
-    if table + 8 * count > len(startup):
+    table = sx32(u32(header, 0xF4) + 0xD126842D)
+    count = (s32(header, 0x60) >> 3) ^ 0x08F87481
+    if table < 0 or table + 8 * count > len(startup):
         raise ValueError(f"generic class table at 0x{table:x} with {count} records extends past the file")
 
     def generic_class(index: int) -> tuple[int, list[int]]:

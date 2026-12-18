@@ -50,24 +50,24 @@ from inspect_genshin_types import (
 )
 
 
-# The generic instances that the 7.1 build's Deck logs named, found again in this build by their
-# generic definition and argument, or by the parameter that uses them: UnityEvent`1.AddListener(call)
-# for UnityAction<T0> and ExecuteEvents.Execute(target, eventData, functor) for EventFunction<T>.
+# Thirteen generic instances that UnityEngine's API uses, found by their generic definition and argument,
+# or by the parameter that uses them: UnityEvent`1.AddListener(call) for UnityAction<T0> and
+# ExecuteEvents.Execute(target, eventData, functor) for EventFunction<T>.
 # Other kind-21 entries remain unresolved.
 GENERIC_INSTANCE_TYPES = {
-    3660: (0xD44, 1250, (17, 2718), "System.Collections.Generic.IList<UnityEngine.UICharInfo>"),
-    3682: (0xD59, 1250, (17, 2719), "System.Collections.Generic.IList<UnityEngine.UILineInfo>"),
-    5393: (0x13A9, 1255, (18, 3485), "System.Collections.Generic.List<UnityEngine.UI.Dropdown.OptionData>"),
-    5570: (0x1453, 1255, (17, 3649), "System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>"),
-    6065: (0x1630, 3645, (18, 3635), "UnityEngine.EventSystems.ExecuteEvents.EventFunction<UnityEngine.EventSystems.IDeselectHandler>"),
-    6094: (0x164B, 3645, (18, 3634), "UnityEngine.EventSystems.ExecuteEvents.EventFunction<UnityEngine.EventSystems.ISelectHandler>"),
-    453026: (0x631B8, 2603, (19, 0), "UnityEngine.Events.UnityAction<T0>"),
-    456002: (0x631CC, 3645, (30, 0), "UnityEngine.EventSystems.ExecuteEvents.EventFunction<T>"),
-    3511: (0xCC1, 2604, (8, 0), "UnityEngine.Events.UnityEvent<System.Int32>"),
-    5706: (0x14D7, 2604, (14, 0), "UnityEngine.Events.UnityEvent<System.String>"),
-    5784: (0x1521, 2604, (12, 0), "UnityEngine.Events.UnityEvent<System.Single>"),
-    5785: (0x1522, 2604, (17, 2533), "UnityEngine.Events.UnityEvent<UnityEngine.Vector2>"),
-    5473: (0x13F5, 2604, (2, 0), "UnityEngine.Events.UnityEvent<System.Boolean>"),
+    3708: (0xD71, 1251, (17, 2737), "System.Collections.Generic.IList<UnityEngine.UICharInfo>"),
+    3730: (0xD86, 1251, (17, 2738), "System.Collections.Generic.IList<UnityEngine.UILineInfo>"),
+    5457: (0x13E4, 1256, (18, 3509), "System.Collections.Generic.List<UnityEngine.UI.Dropdown.OptionData>"),
+    5634: (0x148E, 1256, (17, 3673), "System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>"),
+    6129: (0x166B, 3669, (18, 3659), "UnityEngine.EventSystems.ExecuteEvents.EventFunction<UnityEngine.EventSystems.IDeselectHandler>"),
+    6158: (0x1686, 3669, (18, 3658), "UnityEngine.EventSystems.ExecuteEvents.EventFunction<UnityEngine.EventSystems.ISelectHandler>"),
+    462523: (0x653EF, 2622, (19, 0), "UnityEngine.Events.UnityAction<T0>"),
+    465508: (0x65403, 3669, (30, 0), "UnityEngine.EventSystems.ExecuteEvents.EventFunction<T>"),
+    3559: (0xCEE, 2623, (8, 0), "UnityEngine.Events.UnityEvent<System.Int32>"),
+    5770: (0x1512, 2623, (14, 0), "UnityEngine.Events.UnityEvent<System.String>"),
+    5848: (0x155C, 2623, (12, 0), "UnityEngine.Events.UnityEvent<System.Single>"),
+    5849: (0x155D, 2623, (17, 2552), "UnityEngine.Events.UnityEvent<UnityEngine.Vector2>"),
+    5537: (0x1430, 2623, (2, 0), "UnityEngine.Events.UnityEvent<System.Boolean>"),
 }
 
 
@@ -169,10 +169,10 @@ def main() -> None:
         if type_array[16 * index + 0xA] in (0x0F, 0x1D):
             type_reference(type_array, index, set())
             indirect_type_count += 1
-    if indirect_type_count != 9752:
-        raise ValueError(f"expected 9752 pointer and array types, found {indirect_type_count}")
-    for index, element_index, element_kind in ((4236, 17, 5), (15514, 1, 0x1C),
-                                               (452, 70, 8)):
+    if indirect_type_count != 9991:
+        raise ValueError(f"expected 9991 pointer and array types, found {indirect_type_count}")
+    for index, element_index, element_kind in ((4300, 17, 5), (15615, 1, 0x1C),
+                                               (453, 70, 8)):
         element = type_reference(type_array, index, set()).get("element_type")
         if element != type_reference(type_array, element_index, set()) or element["kind"] != element_kind:
             raise ValueError(f"array type {index} disagrees with its verified element type")
@@ -255,12 +255,12 @@ def main() -> None:
                     code_rva = None if pointer == 0 else pointer - 0x140000000
                     if code_rva is not None and not IL2CPP_CODE_RVA_START <= code_rva < IL2CPP_CODE_RVA_END:
                         raise ValueError(f"method {method_index} pointer is outside IL2CPP code")
-                    if method_index == 3392:
+                    if method_index == 3397:
                         if (namespace, type_name, method_name, method_flags, code_rva,
                             parameters, type_reference(type_array, return_index, referenced_definitions)) != (
-                                "System", "Type", "<unnamed>", 145, 0x19BC1390,
-                                [{"name": "handle", "type": {"index": 495, "kind": 24}}],
-                                {"index": 9, "kind": 18, "definition": 314}):
+                                "System", "Type", "<unnamed>", 145, 0x14B9D4C0,
+                                [{"name": "handle", "type": {"index": 496, "kind": 24}}],
+                                {"index": 9, "kind": 18, "definition": 315}):
                             raise ValueError("System.Type.internal_from_handle anchor differs")
                         method_name = "internal_from_handle"
                     methods.append({"index": method_index, "name": method_name,
@@ -315,18 +315,18 @@ def main() -> None:
               "metadata_sha256": METADATA_SHA256, "startup_metadata_sha256": STARTUP_SHA256,
               "images": exported, "referenced_types": referenced_types}
     type_anchors = {
-        293: ("System", "String", 0x102101),
-        371: ("System", "Object", 0x102001),
-        2206: ("UnityEngine", "Application", 0x100101),
-        2276: ("UnityEngine", "GameObject", 0x100101),
+        294: ("System", "String", 0x102101),
+        372: ("System", "Object", 0x102001),
+        2225: ("UnityEngine", "Application", 0x100101),
+        2295: ("UnityEngine", "GameObject", 0x100101),
     }
-    method_anchors = {3871: ("Equals", 0x0096), 15951: (".ctor", 0x1886),
-                      16019: ("Quit", 0x0096)}
-    field_anchors = {(251, "MaxValue"): 0x8056, (2374, "m_CachedPtr"): 0x0001}
+    method_anchors = {3877: ("Equals", 0x0096), 16098: (".ctor", 0x1886),
+                      16166: ("Quit", 0x0096)}
+    field_anchors = {(252, "MaxValue"): 0x8056, (2393, "m_CachedPtr"): 0x0001}
     default_anchors = {
-        (251, "MaxValue"): {"type": "int32", "value": 2147483647},
-        (291, "NaN"): {"type": "single", "value": "NaN"},
-        (2694, "AfterEverything"): {"type": "int32", "value": 22},
+        (252, "MaxValue"): {"type": "int32", "value": 2147483647},
+        (292, "NaN"): {"type": "single", "value": "NaN"},
+        (2713, "AfterEverything"): {"type": "int32", "value": 22},
     }
     for image in exported:
         for type_info in image["types"]:

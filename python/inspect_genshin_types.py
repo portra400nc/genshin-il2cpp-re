@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inspect type definitions in the matched Genshin 7.2 files."""
+"""Inspect type definitions in the matched Genshin 7.3 files."""
 
 import argparse
 import math
@@ -17,25 +17,25 @@ from decode_genshin_strings import (
 )
 
 
-TYPE_ARRAY_FILE_OFFSET = 0x2E61B80
-TYPE_ARRAY_VA = 0x142E63580
-CODE_REGISTRATION_FILE_OFFSET = 0x22F91D0
-CODE_REGISTRATION_METHOD_POINTERS = 0x18
-METHOD_POINTER_ARRAY_RVA = 0x28A67B0
-METHOD_POINTER_ARRAY_FILE_OFFSET = METHOD_POINTER_ARRAY_RVA - 0x1A00
-IL2CPP_CODE_RVA_START = 0x6D2B000
-IL2CPP_CODE_RVA_END = 0x1A3FFAF0
-IL2CPP_CODE_FILE_BIAS = IL2CPP_CODE_RVA_START - 0x64D4000
-MAX_STATIC_TYPE_INDEX = 690_944
+TYPE_ARRAY_FILE_OFFSET = 0x2D84090
+TYPE_ARRAY_VA = 0x142D85290
+CODE_REGISTRATION_FILE_OFFSET = 0x21DDC60
+CODE_REGISTRATION_METHOD_POINTERS = 0x98
+METHOD_POINTER_ARRAY_RVA = 0x27AD3D0
+METHOD_POINTER_ARRAY_FILE_OFFSET = METHOD_POINTER_ARRAY_RVA - 0x1200
+IL2CPP_CODE_RVA_START = 0x6B9D000
+IL2CPP_CODE_RVA_END = 0x15245E35
+IL2CPP_CODE_FILE_BIAS = IL2CPP_CODE_RVA_START - 0x632F400
+MAX_STATIC_TYPE_INDEX = 704_861
 TYPE_STRIDE = 0x46
-EXPECTED_TYPE_COUNT = 89_748
-EXPECTED_METHOD_COUNT = 741_021
-EXPECTED_FIELD_COUNT = 445_462
+EXPECTED_TYPE_COUNT = 91_336
+EXPECTED_METHOD_COUNT = 754_750
+EXPECTED_FIELD_COUNT = 454_101
 METHOD_STRIDE = 26
 FIELD_STRIDE = 8
 PARAMETER_STRIDE = 8
 FIELD_DEFAULT_STRIDE = 12
-FIELD_DEFAULT_RECORD_COUNT = 76_320
+FIELD_DEFAULT_RECORD_COUNT = 77_663
 FIELD_ATTRIBUTE_LITERAL = 0x40
 FIELD_ATTRIBUTE_HAS_FIELD_RVA = 0x100
 M32 = 0xFFFFFFFF
@@ -58,11 +58,11 @@ LITERAL_KINDS = {
 ANCHORS = {
     28: ("Mono.Globalization.Unicode", "CodePointIndexer"),
     42: ("", "ExtenderType"),
-    204: ("System", "Enum"),
-    314: ("System", "Type"),
-    371: ("System", "Object"),
-    405: ("System", "ValueType"),
-    545: ("System.Reflection", "FieldInfo"),
+    205: ("System", "Enum"),
+    315: ("System", "Type"),
+    372: ("System", "Object"),
+    406: ("System", "ValueType"),
+    546: ("System.Reflection", "FieldInfo"),
 }
 
 
@@ -76,46 +76,46 @@ def s32(data: bytes, offset: int) -> int:
 
 def type_section(header: bytes) -> tuple[int, int]:
     """Return the type-definition table's body offset and byte length."""
-    return (s32(header, 0x34) ^ 0x0557E082) & M32, (u32(header, 0x188) + 0xE580E3AE) & M32
+    return (u32(header, 0x160) + 0xB1ACD22F) & M32, (s32(header, 0x48) ^ 0x103199C4) & M32
 
 
 def method_section(header: bytes) -> int:
-    return (s32(header, 0x48) ^ 0x4CE0F588) & M32
+    return (u32(header, 0xB4) + 0xDC55C9DE) & M32
 
 
 def field_section(header: bytes) -> int:
-    return (s32(header, 0x1C8) ^ 0x01AF207A) & M32
+    return (s32(header, 0x78) ^ 0x0DB4C859) & M32
 
 
 def parameter_section(header: bytes) -> int:
-    return (s32(header, 0xC0) + 0xEF2E6C51) & M32
+    return (s32(header, 0x118) + 0xD694D52C) & M32
 
 
 def type_names(record: bytes) -> tuple[int, int]:
     """Return the namespace and name string indices of a type-definition record."""
-    return (u32(record, 0x10) + 0xF7A6BD0E) & M32, (u32(record, 0x18) + 0xCFF1BA1A) & M32
+    return u32(record, 0x00) ^ 0x61E109D4, u32(record, 0x28) ^ 0x6194E1F0
 
 
-# No instruction carries the parent and flags constants; they come from the Object, ValueType, Enum and Int32 anchors.
 def type_parent(record: bytes) -> int:
-    return u32(record, 0x00) ^ 0x383F0947
+    return (u32(record, 0x08) + 0x8241E91E) & M32
 
 
 def type_flags(record: bytes) -> int:
-    return (u32(record, 0x08) - 0x45258EF9) & M32
+    return (u32(record, 0x04) + 0xAE97AE33) & M32
 
 
 def member_ranges(record: bytes) -> tuple[tuple[int, int], tuple[int, int]]:
-    method_start = (u32(record, 0x04) + 0xE31EC02A) & M32
-    method_count = struct.unpack_from("<H", record, 0x3C)[0] ^ 0x7182
-    field_start = u32(record, 0x2C) ^ 0x4B3258A4
-    field_count = struct.unpack_from("<H", record, 0x38)[0] ^ 0x21EC
+    method_start = u32(record, 0x24) ^ 0x14F50468
+    method_count = (struct.unpack_from("<H", record, 0x34)[0] + 0x8C53) & 0xFFFF
+    field_start = (u32(record, 0x0C) + 0xBC23D955) & M32
+    field_count = (struct.unpack_from("<H", record, 0x3C)[0] + 0xA9B2) & 0xFFFF
     return (method_start, method_count), (field_start, field_count)
 
 
 def method_key(method_index: int) -> int:
-    value = (((method_index * 0xB0BB) ^ 0x6EB052E1) * 0x6695B47A & M64) >> 13
-    return ((value * 0x78F2AF5D + 0x11ECF7A9584B0B66) & M64) >> 16 & M32
+    value = ((method_index * 0xEFC8 + 0x4C513A74) & M64) ^ 0x2E78C80F
+    value = ((value * 0x1C12A447 & M64) ^ 0x76D6B506) * 0x4D05B334 & M64
+    return value >> 19 & M32
 
 
 def method_details(metadata, strings: int, section: int, method_index: int) -> tuple[str, int, int, int, int]:
@@ -123,15 +123,19 @@ def method_details(metadata, strings: int, section: int, method_index: int) -> t
     record = metadata.read(METHOD_STRIDE)
     if len(record) != METHOD_STRIDE:
         raise ValueError(f"method {method_index} extends past the metadata file")
-    key = method_key(method_index) ^ 0x92462677
-    inverse_key = key ^ M32
-    name_index = ((u32(record, 4) ^ 0x2DBC268D) + key + 1) & M32
+    key = method_key(method_index)
+    name_index = u32(record, 4) ^ key ^ 0x4ADBA307
     name = "<unnamed>" if name_index == M32 else decode_string(metadata, strings, name_index)
-    parameter_count = (record[0x18] - inverse_key + 0x1A) & 0xFF
-    return_type_index = ((u32(record, 0) ^ 0x2E54C6EB) + key + 1) & M32
-    parameter_start = (u32(record, 8) + key + 0xCBB1D910) & M32
-    flags = (struct.unpack_from("<H", record, 0x16)[0] - inverse_key + 0x26E0) & 0xFFFF
+    parameter_count = record[0x18] ^ key & 0xFF ^ 0xC6
+    return_type_index = ((u32(record, 8) + 0x9ABF0C76) & M32) ^ key
+    parameter_start = u32(record, 0) ^ key ^ 0x0F5BE4A9
+    flags = ((struct.unpack_from("<H", record, 0x0E)[0] + 0x88A9) & 0xFFFF) ^ key & 0xFFFF
     return name, parameter_count, return_type_index, parameter_start, flags
+
+
+def parameter_key(parameter_index: int) -> int:
+    scaled = ((parameter_index * 0x804F) ^ 0x79FEA8FC) * 0x7A1CD0AE & M64
+    return ((scaled >> 11) * 0x25EBC0C0 ^ 0x6A3EBAC0) & M32
 
 
 def parameter_details(metadata, strings: int, section: int, parameter_index: int) -> tuple[str, int]:
@@ -139,21 +143,20 @@ def parameter_details(metadata, strings: int, section: int, parameter_index: int
     record = metadata.read(PARAMETER_STRIDE)
     if len(record) != PARAMETER_STRIDE:
         raise ValueError(f"parameter {parameter_index} extends past the metadata file")
-    scaled = ((parameter_index * 0xB135 + 0x4C18A44D) & M64) ^ 0x45F490A1
-    key = ((scaled * 0x3C0B26CB & M64) >> 8) + 0x3A15E734 & M32
-    name_index = ((u32(record, 4) + 0xA2BADD59) & M32) ^ key ^ 0x15C329C1
-    type_index = u32(record, 0) ^ key ^ 0x7F4A5346
+    key = parameter_key(parameter_index)
+    name_index = u32(record, 0) ^ key ^ 0x6ACBA787
+    type_index = u32(record, 4) ^ key ^ 0x612483D3
     name = "<unnamed>" if name_index == M32 else decode_string(metadata, strings, name_index)
     return name, type_index
 
 
 def field_key(field_index: int) -> int:
-    scaled = (((field_index * 0xB3D6) & M64) ^ 0x3B1F6E2F) * 0x226AA767 & M64
-    return (((scaled + 0x49AFA280E6) & M64) >> 8) * 0x4A8CF52F + 0x87CB08AD & M32
+    scaled = ((field_index * 0xD6CD) ^ 0x7FC5240D) * 0x5E51D3A1 & M32
+    return (scaled ^ 0x756487AE) * 0x57EC2DB7 & M32
 
 
 def field_type_index(record: bytes, field_index: int) -> int:
-    return ((u32(record, 4) + 0xAFCA0402) & M32) ^ field_key(field_index)
+    return u32(record, 0) ^ field_key(field_index) ^ 0x26D071AD
 
 
 def field_details(metadata, strings: int, section: int, field_index: int) -> tuple[str, int]:
@@ -161,20 +164,18 @@ def field_details(metadata, strings: int, section: int, field_index: int) -> tup
     record = metadata.read(FIELD_STRIDE)
     if len(record) != FIELD_STRIDE:
         raise ValueError(f"field {field_index} extends past the metadata file")
-    name_index = ((u32(record, 0) + 0xD622CC8A) & M32) ^ field_key(field_index)
+    name_index = ((u32(record, 4) + 0x96B881FC) & M32) ^ field_key(field_index)
     name = "<unnamed>" if name_index == M32 else decode_string(metadata, strings, name_index)
     return name, field_type_index(record, field_index)
 
 
 def field_default_values(metadata, header: bytes, type_array: bytes) -> dict[int, tuple[str, object]]:
     """Map each literal field index to its (type name, value) from the field default-value table."""
-    table = (s32(header, 0xB4) ^ 0x1926D64A) & M32
-    table_bytes = (s32(header, 0x1B4) ^ 0x2427FA8C) & M32
-    data = (s32(header, 0x13C) + 0x8722DF9F) & M32
-    # The game floors the size to whole records; this build's size is two bytes past the last one.
-    if table_bytes // FIELD_DEFAULT_STRIDE != FIELD_DEFAULT_RECORD_COUNT:
+    table = (s32(header, 0x148) + 0xB3C32136) & M32
+    table_bytes = (s32(header, 0x1C8) ^ 0x421F49F4) & M32
+    data = (s32(header, 0x168) ^ 0x4B63A254) & M32
+    if table_bytes != FIELD_DEFAULT_STRIDE * FIELD_DEFAULT_RECORD_COUNT:
         raise ValueError(f"field default-value table holds {table_bytes} bytes")
-    table_bytes = FIELD_DEFAULT_STRIDE * FIELD_DEFAULT_RECORD_COUNT
     metadata.seek(BODY_FILE_OFFSET + field_section(header))
     field_records = metadata.read(FIELD_STRIDE * EXPECTED_FIELD_COUNT)
     metadata.seek(BODY_FILE_OFFSET + table)
@@ -184,7 +185,7 @@ def field_default_values(metadata, header: bytes, type_array: bytes) -> dict[int
     values = {}
     previous = -1
     for offset in range(0, table_bytes, FIELD_DEFAULT_STRIDE):
-        field_index, data_index, type_index = struct.unpack_from("<iii", records, offset)
+        field_index, type_index, data_index = struct.unpack_from("<iii", records, offset)
         if not previous < field_index < EXPECTED_FIELD_COUNT:
             raise ValueError(f"default-value record {offset // FIELD_DEFAULT_STRIDE} breaks the ascending field order")
         previous = field_index
@@ -257,13 +258,13 @@ def main() -> None:
         method_pointer_array_va = struct.unpack("<Q", exe.read(8))[0]
         if method_pointer_array_va != 0x140000000 + METHOD_POINTER_ARRAY_RVA:
             raise ValueError("code registration does not point to the expected method-pointer array")
-        exe.seek(0x19B42700 - IL2CPP_CODE_FILE_BIAS)
+        exe.seek(0x14B2F8F0 - IL2CPP_CODE_FILE_BIAS)
         if exe.read(7) != bytes.fromhex("48 39 d1 0f 94 c0 c3"):
             raise ValueError("System.Object.Equals(object) code does not compare two object pointers")
     if header[:4] != b"MHY\0" or len(type_array) != 16 * 256:
         raise ValueError("embedded metadata header or type array is missing")
     valid_kinds = sum(1 <= type_array[16 * i + 0xA] <= 0x1F for i in range(256))
-    if valid_kinds < 240 or type_array[0x1A] != 0x1C or struct.unpack_from("<I", type_array, 16)[0] != 371:
+    if valid_kinds < 240 or type_array[0x1A] != 0x1C or struct.unpack_from("<I", type_array, 16)[0] != 372:
         raise ValueError("static Il2CppType array did not pass its anchor checks")
     strings = string_section(header)
     types, type_size = type_section(header)
@@ -371,9 +372,9 @@ def main() -> None:
             print(f"Verified all {type_count} names and contiguous member ranges; "
                   f"empty names: {empty_names}; methods: {ends['methods']}; fields: {ends['fields']}")
             expected_type_flags = {
-                371: 0x102001, 405: 0x102081, 204: 0x102081, 251: 0x102109,
-                2206: 0x100101, 2276: 0x100101, 2374: 0x100009,
-                2383: 0x100001, 2260: 0x100001,
+                372: 0x102001, 406: 0x102081, 205: 0x102081, 252: 0x102109,
+                2225: 0x100101, 2295: 0x100101, 2393: 0x100009,
+                2402: 0x100001, 2279: 0x100001,
             }
             for index, expected in expected_type_flags.items():
                 record = records[TYPE_STRIDE * index : TYPE_STRIDE * (index + 1)]
@@ -388,8 +389,8 @@ def main() -> None:
                 if parent_type_index == 0xFFFFFFFF:
                     return None
                 return struct.unpack_from("<I", parent_type_array, 16 * parent_type_index)[0]
-            if [parent_definition(index) for index in (371, 405, 204, 251, 293, 211, 117)] != [
-                None, 371, 405, 405, 371, 371, 371,
+            if [parent_definition(index) for index in (372, 406, 205, 252, 294, 212, 117)] != [
+                None, 372, 406, 406, 372, 372, 372,
             ]:
                 raise ValueError("System.Object, ValueType, Enum, and derived-type parent anchors disagree")
             print(f"Verified seven parent-type anchors and all parent references; "
@@ -398,7 +399,7 @@ def main() -> None:
             if ends["methods"] != EXPECTED_METHOD_COUNT:
                 raise ValueError(f"method count {ends['methods']} does not match the pointer array")
             object_methods = [method_details(metadata, strings, methods, index)
-                              for index in range(3869, 3876)]
+                              for index in range(3875, 3882)]
             if [(name, count) for name, count, _, _, _ in object_methods] != [
                 (".ctor", 0), ("Equals", 1), ("Equals", 2), ("Finalize", 0),
                 ("GetHashCode", 0), ("GetType", 0), ("MemberwiseClone", 0),
@@ -418,21 +419,21 @@ def main() -> None:
                 raise ValueError("System.Object method flags did not match expected static/virtual anchors")
             print("Verified seven System.Object method-flag anchors")
             object_method_rvas = [struct.unpack_from("<Q", method_pointers, 8 * index)[0] - 0x140000000
-                                  for index in range(3869, 3876)]
+                                  for index in range(3875, 3882)]
             if object_method_rvas != [
-                0x19B2B4B0, 0x19B42700, 0x19B42710, 0x19B42750,
-                0x19B42760, 0x19B37C50, 0x19B37DF0,
+                0x14B0E330, 0x14B2F8F0, 0x14B2F900, 0x14B2F940,
+                0x14B2F950, 0x14B26D00, 0x14B27210,
             ]:
                 raise ValueError(f"System.Object method pointer anchors did not match: {object_method_rvas!r}")
             print("Verified seven System.Object method-pointer anchors")
             equals_parameters = [parameter_details(metadata, strings, parameters, index)
-                                 for index in (5743, 5744, 5745)]
+                                 for index in (5763, 5764, 5765)]
             if equals_parameters != [("obj", 1), ("objA", 1), ("objB", 1)]:
                 raise ValueError(f"System.Object.Equals parameters did not match: {equals_parameters!r}")
             print("Verified three System.Object.Equals parameter-name and type anchors")
             unicode_fields = [field_details(metadata, strings, fields, index)[0]
                               for index in range(75, 79)]
-            if unicode_fields != ["ranges", "TotalCount", "defaultIndex", "defaultCP"]:
+            if unicode_fields != ["ranges", "defaultCP", "defaultIndex", "TotalCount"]:
                 raise ValueError(f"CodePointIndexer field names did not match: {unicode_fields!r}")
             print("Verified four CodePointIndexer field-name anchors")
             unnamed_methods = 0
@@ -517,8 +518,8 @@ def main() -> None:
             if rva_fields != FIELD_DEFAULT_RECORD_COUNT - len(defaults):
                 raise ValueError(f"{rva_fields} RVA-data fields do not match the non-literal default-value records")
             string_constants = sum(type_name == "string" for type_name, _ in defaults.values())
-            if string_constants != 2057:
-                raise ValueError(f"expected 2057 string constants, found {string_constants}")
+            if string_constants != 2136:
+                raise ValueError(f"expected 2136 string constants, found {string_constants}")
             default_anchors = {
                 555: ("TrueLiteral", ("string", "True")),
                 556: ("FalseLiteral", ("string", "False")),
@@ -527,7 +528,7 @@ def main() -> None:
                 3383: ("CJKMonthSuff", ("string", "月")),
                 3384: ("CJKDaySuff", ("string", "日")),
                 1121: ("MaxValue", ("int32", 2147483647)),
-                12024: ("AfterEverything", ("int32", 22)),
+                12103: ("AfterEverything", ("int32", 22)),
             }
             for index, (name, value) in default_anchors.items():
                 actual = (field_details(metadata, strings, fields, index)[0], defaults[index])

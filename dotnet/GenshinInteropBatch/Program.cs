@@ -17,7 +17,7 @@ using var document = JsonDocument.Parse(File.ReadAllText(args[0]));
 var metadata = document.RootElement;
 if (metadata.GetProperty("format").GetString() != "genshin-mhy-verified-subset-v1"
     || metadata.GetProperty("exe_sha256").GetString()
-    != "b3001fc110b63e0e0ce24a77386e71d0eefaffaae244ea0c72645a659cb5ea6e")
+    != "c4710d789c15879e99c9239d96ed2b8f78fe4d500bfac5e626e50dc63de8b7dc")
     throw new InvalidDataException("Metadata export does not match the inspected Genshin build");
 
 var batch = new BatchBuilder(metadata, Path.GetFullPath(args[1]));

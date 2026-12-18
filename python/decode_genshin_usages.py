@@ -6,7 +6,7 @@ with its usage-list index, `mov ecx, <list>; call <initializer>`. The list
 names a range of usage pairs in global-metadata.dat. Each pair holds the
 item's kind and index and the runtime slot the method reads it from. This
 build stores both tables with per-entry keys; the formulas below come from
-the initializer at RVA 0x52DF50.
+the initializer at RVA 0x46CBA0.
 """
 
 import argparse
@@ -21,28 +21,43 @@ from decode_genshin_strings import BODY_FILE_OFFSET, EXE_SHA256, HEADER_FILE_OFF
 
 
 M32 = 0xFFFFFFFF
+M64 = (1 << 64) - 1
 IMAGE_BASE = 0x140000000
-INITIALIZER_RVA = 0x52DF50
-LIST_TABLE_HEADER_OFFSET = 0x1A0
-LIST_TABLE_BIAS = 0xAD3C15CB
-PAIR_TABLE_HEADER_OFFSET = 0x78
-PAIR_TABLE_BIAS = 0xDDFFE0E8
-LIST_BOUND_XOR = 0x5DC44AD6
-# List bounds rise up to this list and jump after it. One `mov ecx; call` byte match, list 0xD6890002, is not a real call.
-LIST_COUNT = 314_557
+INITIALIZER_RVA = 0x46CBA0
+# `jmp 0x46CBA0`. About 48,000 call sites reach the initializer through it.
+INITIALIZER_THUNK_RVA = 0x40E10
+LIST_TABLE_HEADER_OFFSET = 0x1A4
+LIST_TABLE_BIAS = 0xDBA8E43B
+PAIR_TABLE_HEADER_OFFSET = 0x1D0
+PAIR_TABLE_XOR = 0x0EB48A72
+LIST_BOUND_XOR = 0x6E03827C
+# List bounds rise up to this list and jump after it.
+LIST_COUNT = 322_971
 
 KIND_NAMES = {1: "class", 3: "method", 4: "field", 5: "string", 6: "method_ref", 7: "type_7", 0: "type_0"}
 
 # Each kind resolves into its own static slot array, found through the
-# registration struct at RVA 0x28A6748. The string array holds one slot per
+# registration struct at RVA 0x27AD370. The string array holds one slot per
 # literal. Kind 6 shares the method array.
-SLOT_ARRAYS = {1: 0x145886000, 3: 0x14596C000, 4: 0x145AC80D0, 5: 0x145AC9E20, 0: 0x145B79690, 7: 0x145B744D0}
-STRING_SLOT_COUNT = 87_253
+SLOT_ARRAYS = {1: 0x145702000, 3: 0x1457ED000, 4: 0x145950660, 5: 0x145952400, 0: 0x145A05850, 7: 0x145A00440}
+STRING_SLOT_COUNT = 89_095
 
-# Method RVA 0x6D528A0 reads the class slot at VA 0x145891BA0 after calling
-# the initializer with list 0x3727.
-ANCHOR_LIST = 0x3727
-ANCHOR_ENTRIES = [(1, 29_628, 6_004)]
+# Method RVA 0x6CB5F50 reads the class slot at VA 0x145719840 after calling
+# the initializer with list 0x4A94.
+ANCHOR_LIST = 0x4A94
+ANCHOR_ENTRIES = [(1, 486_742, 12_040)]
+
+# The compiler often moves argument registers between `mov ecx, <list>` and
+# the call. A gap instruction is a register move that leaves ECX alone, an
+# XMM register move, or a store to the stack.
+GAP = (
+    rb"(?:[\x40-\x4F]?\x8B[\xC0-\xC7\xD0-\xFF]"
+    rb"|[\x40-\x4F]?\x89[\xC0\xC2-\xC8\xCA-\xD0\xD2-\xD8\xDA-\xE0\xE2-\xE8\xEA-\xF0\xF2-\xF8\xFA-\xFF]"
+    rb"|\x66?[\x40-\x4F]?\x0F[\x28\x6F][\xC0-\xFF]"
+    rb"|[\x40-\x4F]?\x89[\x44\x4C\x54\x5C\x74\x7C]\x24."
+    rb"|[\x40-\x4F]?\x89[\x84\x8C\x94\x9C\xB4\xBC]\x24....)"
+)
+INITIALIZER_CALL = re.compile(rb"\xB9(?=(....)((?:" + GAP + rb"){0,4})\xE8(....))", re.S)
 
 
 def s32(value: int) -> int:
@@ -87,22 +102,19 @@ class UsageTables:
         self.lists = BODY_FILE_OFFSET + s32(
             (struct.unpack_from("<I", header, LIST_TABLE_HEADER_OFFSET)[0] + LIST_TABLE_BIAS) & M32
         )
-        self.pairs = BODY_FILE_OFFSET + s32(
-            (struct.unpack_from("<I", header, PAIR_TABLE_HEADER_OFFSET)[0] + PAIR_TABLE_BIAS) & M32
-        )
+        self.pairs = BODY_FILE_OFFSET + (struct.unpack_from("<i", header, PAIR_TABLE_HEADER_OFFSET)[0] ^ PAIR_TABLE_XOR)
 
     def bound(self, list_index: int) -> int:
-        key = (((((list_index * 0x63C2) ^ 0x1921E93D) * 0x3C00CB42 + 0x365B85F2) & M32) ^ 0x1D690686) + 0x625E6743
-        key &= M32
+        key = ((list_index * 0xE4EEC7EA9EC + 0x2040B24FBE80) & M64) >> 14 & M32
         return key ^ struct.unpack_from("<I", self.metadata, self.lists + 4 * list_index)[0] ^ LIST_BOUND_XOR
 
     def entries(self, list_index: int) -> list[tuple[int, int, int]]:
         result = []
         for entry in range(self.bound(list_index), self.bound(list_index + 1)):
-            key = ((entry * 0x5F665388 + 0x51D2C1C9) & M32) ^ 0xC8360B84
+            key = ((((entry * 0x192E96C8AB6) & M64) >> 13) + 0x6E4DBBC9) & M32 ^ 0x2D797049
             encoded_source, encoded_slot = struct.unpack_from("<II", self.metadata, self.pairs + 8 * entry)
-            source = (encoded_source + key + 0xE878527B) & M32
-            result.append((source >> 29, source & 0x1FFFFFFF, (encoded_slot + key + 0x825E8E5D) & M32))
+            source = ((encoded_source ^ 0x4F1447C0) - key) & M32
+            result.append((source >> 29, source & 0x1FFFFFFF, (encoded_slot - key + 0xBAB31F8C) & M32))
         return result
 
 
@@ -111,15 +123,16 @@ def initializer_calls(exe: Executable) -> dict[int, list[int]]:
     rva, _, raw, raw_size = exe.sections["il2cpp"]
     code = exe.data[raw : raw + raw_size]
     calls = collections.defaultdict(list)
-    for match in re.finditer(rb"\xB9(....)\xE8(....)", code, re.S):
-        call = rva + match.start() + 5
-        if call + 5 + struct.unpack_from("<i", code, match.start() + 6)[0] != INITIALIZER_RVA:
+    for match in INITIALIZER_CALL.finditer(code):
+        call = rva + match.end(2)
+        if call + 5 + struct.unpack_from("<i", match.group(3))[0] not in (INITIALIZER_RVA, INITIALIZER_THUNK_RVA):
             continue
-        if struct.unpack_from("<I", code, match.start() + 1)[0] >= LIST_COUNT:
+        list_index = struct.unpack_from("<I", match.group(1))[0]
+        if list_index >= LIST_COUNT:
             continue
         start = exe.function_start(call)
         if start is not None:
-            calls[start].append(struct.unpack_from("<I", code, match.start() + 1)[0])
+            calls[start].append(list_index)
     return calls
 
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Decode metadata strings for the inspected Genshin 7.2 build."""
+"""Decode metadata strings for the inspected Genshin 7.3 build."""
 
 import argparse
 import hashlib
@@ -7,16 +7,19 @@ import struct
 from pathlib import Path
 
 
-EXE_SHA256 = "b3001fc110b63e0e0ce24a77386e71d0eefaffaae244ea0c72645a659cb5ea6e"
-METADATA_SHA256 = "4ed10538735861ad87b027d30039e2afb92e334f1b4de4f643e17c9c79d19fd7"
-HEADER_FILE_OFFSET = 0x2806360
+EXE_SHA256 = "c4710d789c15879e99c9239d96ed2b8f78fe4d500bfac5e626e50dc63de8b7dc"
+METADATA_SHA256 = "f1f5748ad1b7b79a921d19cf221f1bdf662ba37a1288fb177c66abe74f523e8e"
+HEADER_FILE_OFFSET = 0x2709A88
 BODY_FILE_OFFSET = 0x210
 MASK64 = (1 << 64) - 1
 ANCHORS = {
     0x08000000: "mscorlib",
-    0x080003D4: "hidden_3",
-    0x0900040D: "hidden_12",
-    0x08000487: "hash_alg",
+    0x0C000008: "mscorlib.dll",
+    0x1603D069: "UnityEngine.CoreModule",
+    0x1A03D07F: "UnityEngine.CoreModule.dll",
+    0x1D133663: "Assembly-CSharp-firstpass.dll",
+    0x0F19034F: "Assembly-CSharp",
+    0x1319035E: "Assembly-CSharp.dll",
 }
 
 
@@ -29,7 +32,7 @@ def sha256(path: Path) -> str:
 
 
 def string_section(header: bytes) -> int:
-    return (struct.unpack_from("<I", header, 0x1C4)[0] + 0xB7F07125) & 0xFFFFFFFF
+    return (struct.unpack_from("<i", header, 0x14)[0] ^ 0x3D98DCBC) & 0xFFFFFFFF
 
 
 def decode_string(stream, string_section: int, index: int) -> str:
@@ -37,8 +40,8 @@ def decode_string(stream, string_section: int, index: int) -> str:
         return ""
     offset = index & 0xFFFFFF
     length = index >> 24
-    key = (0x6838EB6663769160 * offset - 0x54E2A947F9BBD4F0) & MASK64 ^ 0x49F2143B1E15D9FC
-    key = 0x6D1C485921CA3D0F * key & MASK64
+    key = (0x4E2AE0B73F86C7BC * offset & MASK64 ^ 0x6DAFE02166932E9F) * 0x5B06A4AB5D72488B
+    key = (key + 0x6C04A54A6108E696) & MASK64 ^ 0x19D8B2B748FAFF52
     stream.seek(BODY_FILE_OFFSET + string_section + offset)
     encoded = stream.read((length + 7) // 8 * 8)
     if len(encoded) != (length + 7) // 8 * 8:
@@ -47,7 +50,7 @@ def decode_string(stream, string_section: int, index: int) -> str:
     for pos in range(0, len(encoded), 8):
         block = struct.unpack_from("<Q", encoded, pos)[0]
         decoded.extend((block ^ key).to_bytes(8, "little"))
-        key = (key + 0x7E3422D00C531C8C) & MASK64
+        key = (key + 0x2C3B457716DCEAF0) & MASK64
     return decoded[:length].split(b"\0", 1)[0].decode("utf-8")
 
 
