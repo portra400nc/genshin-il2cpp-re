@@ -1,4 +1,4 @@
-// Inspect the one-argument object allocator wrapper near object_unbox.
+// Inspect object_new, which in 7.3 is the object allocator with its fast path inlined.
 // @category Genshin
 
 import ghidra.app.decompiler.DecompInterface;
@@ -10,7 +10,7 @@ import ghidra.program.model.listing.Function;
 public class InspectGenshinObjectAllocation extends GhidraScript {
     @Override
     public void run() throws Exception {
-        long[] addresses = {0x1404BCBD0L, 0x1405346E0L, 0x140564BC0L};
+        long[] addresses = {0x1404930C0L};
         DecompInterface decompiler = new DecompInterface();
         decompiler.openProgram(currentProgram);
         try {

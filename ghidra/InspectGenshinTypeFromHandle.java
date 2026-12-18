@@ -10,7 +10,7 @@ import ghidra.program.model.listing.Function;
 public class InspectGenshinTypeFromHandle extends GhidraScript {
     @Override
     public void run() throws Exception {
-        long[] addresses = {0x159BA1580L, 0x159BC1390L};
+        long[] addresses = {0x154B7B370L, 0x154B9D4C0L};
         DecompInterface decompiler = new DecompInterface();
         decompiler.openProgram(currentProgram);
         try {

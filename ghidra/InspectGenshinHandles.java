@@ -11,12 +11,11 @@ public class InspectGenshinHandles extends GhidraScript {
     @Override
     public void run() throws Exception {
         long[] addresses = {
-            0x1404BC4C0L, 0x1404BC4F0L, 0x1404BC530L,
-            0x1404BC5F0L, 0x1404BC620L, 0x1404BC640L, 0x140526E20L,
-            0x140526F40L,
-            0x1404BC650L, 0x140526430L, 0x1405307A0L,
-            0x1404BC780L, 0x1404BC7E0L, 0x1404BC840L, 0x1404BC870L,
-            0x140562230L
+            0x142062400L, 0x14047B8B0L, 0x1404822C0L,
+            0x1420624B0L, 0x1420624E0L, 0x1420501C0L, 0x14005E140L,
+            0x141D0C4A0L, 0x1404A3380L,
+            0x1404AD3F0L, 0x14002F3A0L, 0x1404B8410L, 0x1404AD570L,
+            0x1404A1270L
         };
         DecompInterface decompiler = new DecompInterface();
         decompiler.openProgram(currentProgram);

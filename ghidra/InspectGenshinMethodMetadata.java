@@ -11,13 +11,13 @@ public class InspectGenshinMethodMetadata extends GhidraScript {
     @Override
     public void run() throws Exception {
         long[] addresses = {
-            0x1404BC9E0L, // return type
-            0x1404BCA00L, // name
-            0x1404BCB70L, // parameter type
-            0x1404BCA60L, // parameter name
-            0x140532E60L, // metadata fallback for name
-            0x140532F70L, // metadata fallback for return type
-            0x140533240L  // metadata fallback for parameter array
+            0x140049290L, // return type
+            0x1404AD980L, // name
+            0x1400492C0L, // parameter type
+            0x142063CE0L, // parameter name
+            0x1400224D0L, // metadata fallback for name
+            0x140012540L, // metadata fallback for return type
+            0x1400129E0L  // metadata fallback for parameter array
         };
         DecompInterface decompiler = new DecompInterface();
         decompiler.openProgram(currentProgram);

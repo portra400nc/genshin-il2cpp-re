@@ -11,12 +11,12 @@ public class InspectGenshinClassSetup extends GhidraScript {
     @Override
     public void run() throws Exception {
         long[] addresses = {
-            0x14051D860L,
-            0x14051D300L,
-            0x14051F110L,
-            0x1404CE230L,
-            0x1404E9B40L,
-            0x1405201D0L
+            0x1400018F0L, // class setup; sets the initialized bit at class+0xC9
+            0x14047F6A0L, // called by class setup under the metadata lock
+            0x140498530L, // method setup
+            0x1404930C0L, // object_new, which calls class setup under the metadata lock
+            0x1404826C0L, // vtable builder
+            0x140028A10L  // interface setup
         };
         DecompInterface decompiler = new DecompInterface();
         decompiler.openProgram(currentProgram);

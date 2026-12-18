@@ -11,10 +11,10 @@ public class InspectGenshinClassConstruction extends GhidraScript {
     @Override
     public void run() throws Exception {
         long[] addresses = {
-            0x140518510L, // class from type definition
-            0x140527830L, // class from type definition index
-            0x1405203C0L, // image/name class lookup
-            0x1404BC110L  // class namespace getter
+            0x1404ADCF0L, // class from type definition
+            0x14049E8A0L, // class from type definition index; jumps into .upx0
+            0x140496CB0L, // image/name class lookup
+            0x140490840L  // class namespace getter
         };
         DecompInterface decompiler = new DecompInterface();
         decompiler.openProgram(currentProgram);

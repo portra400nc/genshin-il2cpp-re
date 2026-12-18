@@ -10,7 +10,7 @@ import ghidra.program.model.listing.Function;
 public class InspectGenshinComponentHandles extends GhidraScript {
     @Override
     public void run() throws Exception {
-        long[] addresses = {0x15A2418F0L, 0x15A241900L, 0x15A241320L};
+        long[] addresses = {0x1550DE060L, 0x1550DE070L, 0x1550DDA90L};
         DecompInterface decompiler = new DecompInterface();
         decompiler.openProgram(currentProgram);
         try {
