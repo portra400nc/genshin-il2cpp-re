@@ -4,7 +4,7 @@ Offline tools that decode Genshin Impact's IL2CPP metadata and turn it into file
 
 ## Supported game build
 
-The scripts check their inputs against the game 7.3 build, released on December 18, 2026, before reading them.
+The scripts check their inputs against the game 7.3 build before reading them.
 
 | File | Size (bytes) | SHA-256 |
 |---|---|---|
@@ -14,9 +14,9 @@ The scripts check their inputs against the game 7.3 build, released on December 
 
 The `7.2` and `7.1` branches hold the tools for the previous builds.
 
-A new game build re-rolls every obfuscation constant, and can change formulas, header and record field offsets, and the order of record fields. The build constants live in `python/decode_genshin_strings.py`, `python/inspect_genshin_images.py`, `python/inspect_genshin_types.py`, `python/decode_genshin_usages.py`, `python/decode_genshin_literals.py`, `python/decode_genshin_generic_classes.py`, and `python/inspect_genshin_generic_insts.py`. The anchors in `python/export_genshin_metadata.py` and the code checks in `python/inspect_genshin_api.py` also name indices and addresses of one build. A build can also reorder a class's fields: 7.3 lists the fields of about a fifth of mscorlib's classes in another order than 7.2. Field order and offsets never carry over from an older build.
+A new game build re-rolls every obfuscation constant, and can change formulas, header and record field offsets, and the order of record fields. The build constants live in `python/decode_genshin_strings.py`, `python/inspect_genshin_images.py`, `python/inspect_genshin_types.py`, `python/decode_genshin_usages.py`, `python/decode_genshin_literals.py`, `python/decode_genshin_generic_classes.py`, and `python/inspect_genshin_generic_insts.py`. The anchors in `python/export_genshin_metadata.py`, the code checks in `python/inspect_genshin_api.py` and the function addresses in the `ghidra/` scripts also name indices and addresses of one build. `python/inspect_genshin_api.py` also holds the native class and method offsets that the probe-log and memory-dump readers use, and its checks fail when an offset no longer matches the game code. A build can also reorder a class's fields: 7.3 lists the fields of about a fifth of mscorlib's classes in another order than 7.2. Field order and offsets never carry over from an older build.
 
-The native runtime checks, `python/inspect_genshin_api.py`, `python/analyze_genshin_injector_layout.py` and the scripts in `ghidra/`, still name the 7.2 build's code addresses and are not ported to 7.3 yet.
+`python/analyze_genshin_class_layout.py`, `python/analyze_genshin_injector_layout.py` and `python/read_genshin_memory_dump.py` read logs and memory dumps captured from the running game. They have not been run on a 7.3 capture yet.
 
 ## Layout
 
