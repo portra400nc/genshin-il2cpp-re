@@ -8,6 +8,17 @@ import struct
 from pathlib import Path
 
 from decode_genshin_strings import BODY_FILE_OFFSET, EXE_SHA256, HEADER_FILE_OFFSET, METADATA_SHA256, sha256
+from inspect_genshin_api import (
+    CLASS_DEFINITION,
+    CLASS_DEPTH,
+    CLASS_VTABLE_COUNT,
+    METHOD_CLASS,
+    METHOD_FLAGS,
+    METHOD_INDEX,
+    METHOD_PARAMETER_COUNT,
+    METHOD_SIZE,
+    METHOD_SLOT,
+)
 from inspect_genshin_types import TYPE_STRIDE, type_section
 
 
@@ -61,7 +72,7 @@ def main() -> None:
         if name in headers:
             raise ValueError(f"duplicate {name} header")
         address, raw, count, slots = int(address, 16), bytes.fromhex(raw), int(count), bytes.fromhex(slots)
-        if len(raw) != 0xD0 or len(slots) != count * 8 or count != min(u16(raw, 0xBE), 8):
+        if len(raw) != 0xD0 or len(slots) != count * 8 or count != min(u16(raw, CLASS_VTABLE_COUNT), 8):
             raise ValueError(f"invalid {name} header")
         headers[name] = (address, raw, slots)
     if set(headers) != set(IMAGE):
@@ -91,15 +102,15 @@ def main() -> None:
 
     for name, (_, header, _) in headers.items():
         depth = inheritance_depth(definitions[name])
-        if header[0xC5] != depth:
+        if header[CLASS_DEPTH] != depth:
             raise ValueError(f"{name} class hierarchy depth differs")
-        print(f"{name}: class+0xc5 hierarchy depth {depth} matches decoded parent chain")
+        print(f"{name}: class+{CLASS_DEPTH:#x} hierarchy depth {depth} matches decoded parent chain")
 
     records = {name: [] for name in IMAGE}
     for match in METHOD.finditer(log):
         name, position, address, raw = match.groups()
         position, address, raw = int(position), int(address, 16), bytes.fromhex(raw)
-        if len(raw) != 0x38 or position != len(records[name]):
+        if len(raw) != METHOD_SIZE or position != len(records[name]):
             raise ValueError(f"invalid {name} method record order or size")
         records[name].append((address, raw))
 
@@ -110,11 +121,12 @@ def main() -> None:
             raise ValueError(f"incomplete {name} method records")
         for position, (address, record) in enumerate(records[name]):
             method = definitions[name]["methods"][position]
-            if position and address - records[name][position - 1][0] != 0x38:
+            if position and address - records[name][position - 1][0] != METHOD_SIZE:
                 raise ValueError(f"{name} method record stride differs")
-            if u64(record, 8) != class_address or u32(record, 0x10) != method["index"]:
+            if u64(record, METHOD_CLASS) != class_address or u32(record, METHOD_INDEX) != method["index"]:
                 raise ValueError(f"{name} method owner or metadata index differs")
-            if u16(record, 0x2C) != method["flags"] or record[0x2E] != len(method["parameters"]):
+            if u16(record, METHOD_FLAGS) != method["flags"] \
+                    or record[METHOD_PARAMETER_COUNT] != len(method["parameters"]):
                 raise ValueError(f"{name} method flags or parameter count differs")
             code = u64(record, 0)
             if method["code_rva"] is None:
@@ -126,7 +138,7 @@ def main() -> None:
                     module_base = candidate_base
                 if candidate_base != module_base:
                     raise ValueError(f"{name} method code pointer differs from metadata")
-        print(f"{name}: {len(records[name])} contiguous 0x38-byte MethodInfo records match "
+        print(f"{name}: {len(records[name])} contiguous {METHOD_SIZE:#x}-byte MethodInfo records match "
               "owner, index, flags, parameters, and code RVA")
 
     if module_base is None:
@@ -142,10 +154,10 @@ def main() -> None:
             if not matches:
                 raise ValueError(f"{name} vtable slot {index} has no decoded method")
             if name == "System.Object" and (
-                pointer not in object_by_code or u16(object_by_code[pointer], 0x2A) != index
+                pointer not in object_by_code or u16(object_by_code[pointer], METHOD_SLOT) != index
             ):
-                raise ValueError(f"Object vtable slot {index} differs from MethodInfo+0x2a")
-    print("Object vtable slots also match their MethodInfo slot numbers at +0x2a.")
+                raise ValueError(f"Object vtable slot {index} differs from MethodInfo+{METHOD_SLOT:#x}")
+    print(f"Object vtable slots also match their MethodInfo slot numbers at +{METHOD_SLOT:#x}.")
 
     if "Genshin injector details probe armed" in log:
         details = list(DETAILS.finditer(log))
@@ -164,11 +176,11 @@ def main() -> None:
         for match in details:
             name, sampled, raw, metadata_address, definition = match.groups()
             class_address, header, _ = headers[name]
-            sample = bytes.fromhex(raw)
+            hierarchy = bytes.fromhex(raw)
             definition = bytes.fromhex(definition)
             sampled = int(sampled)
-            if sampled != header[0xC5] or len(sample) != sampled * 8 \
-                    or int(metadata_address, 16) != u64(header, 0x98) \
+            if sampled != header[CLASS_DEPTH] or len(hierarchy) != sampled * 8 \
+                    or int(metadata_address, 16) != u64(header, CLASS_DEFINITION) \
                     or len(definition) != TYPE_STRIDE:
                 raise ValueError(f"{name} class detail differs from its header")
             if metadata_bytes is not None:
@@ -176,35 +188,13 @@ def main() -> None:
                 if definition != metadata_bytes[offset:offset + TYPE_STRIDE]:
                     raise ValueError(f"{name} native metadata record differs from the copied file")
 
-            # 0x5156B0 allocates (metadata[0x40] + 0x38) modulo 256 pointers.
-            # All three samples request zero bytes; the allocator can return an
-            # address immediately before a later allocation. The observed
-            # MethodInfo records do not define the meaning of class+0x48.
-            count = (definition[0x40] + 0x38) & 0xFF
-            if count != 0:
-                raise ValueError(f"{name} class+0x48 metadata count is not zero")
-            array = u64(header, 0x48)
-            first_method = u64(sample, 0)
-            method_count, remainder = divmod(first_method - array, 8)
-            if remainder or method_count < 1 or method_count > 1024:
-                raise ValueError(f"{name} class+0x48 did not alias a method allocation")
-            owner = definitions[name]
-            if name == "UnityEngine.MonoBehaviour":
-                owner = definitions_by_index[owner["parent"]["definition"]]
-            if method_count != len(owner["methods"]):
-                raise ValueError(f"{name} class+0x48 method allocation count differs")
-            for position in range(min(sampled, method_count)):
-                if u64(sample, position * 8) != first_method + 0x38 * position:
-                    raise ValueError(f"{name} class+0x48 method pointers are not contiguous")
-            if name != "UnityEngine.MonoBehaviour":
-                if array != u64(header, 0x20) or first_method != records[name][0][0]:
-                    raise ValueError(f"{name} class+0x48 is not its own method array")
-            elif sampled > method_count:
-                first_code = owner["methods"][0]["code_rva"] + module_base
-                if u64(sample, method_count * 8) != first_code:
-                    raise ValueError("MonoBehaviour's fifth sample is not Behaviour's first method code")
-            print(f"{name}: class+0x48 zero-byte allocation aliases {method_count} "
-                  f"{owner['name']} method records; sampled length came from unrelated class+0xc5")
+            # is_subclass_of (0x4998b3) finds an ancestor at hierarchy[depth - 1],
+            # so the array runs from the root class down to the class itself.
+            chain = struct.unpack(f"<{sampled}Q", hierarchy)
+            root = class_address if definitions[name]["parent"] is None else headers["System.Object"][0]
+            if chain[-1] != class_address or chain[0] != root:
+                raise ValueError(f"{name} type hierarchy does not run from its root to itself")
+            print(f"{name}: type hierarchy of {sampled} classes runs from {chain[0]:#x} to itself")
         if metadata_bytes is not None:
             print("All three native class metadata records match the copied metadata file.")
 

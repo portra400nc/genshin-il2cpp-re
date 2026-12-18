@@ -8,6 +8,8 @@ from bisect import bisect_right
 from pathlib import Path
 from zipfile import ZipFile
 
+from inspect_genshin_api import CLASS_METHOD_COUNT, CLASS_METHODS, METHOD_INDEX
+
 
 class MemoryDump:
     def __init__(self, dump: Path, exe: Path):
@@ -102,12 +104,12 @@ def main() -> None:
     if args.class_methods:
         klass = int(dump.manifest["seeds"][args.class_methods], 16)
         names = method_names(args.metadata) if args.metadata else {}
-        methods = dump.pointer(klass + 0x20)
-        count = struct.unpack("<H", dump.read(klass + 0xC2, 2))[0]
+        methods = dump.pointer(klass + CLASS_METHODS)
+        count = struct.unpack("<H", dump.read(klass + CLASS_METHOD_COUNT, 2))[0]
         print(f"{args.class_methods} 0x{klass:X}: {count} methods at 0x{methods:X}")
         for index in range(count):
             method = dump.pointer(methods + 8 * index)
-            method_index = struct.unpack("<i", dump.read(method + 0x10, 4))[0]
+            method_index = struct.unpack("<i", dump.read(method + METHOD_INDEX, 4))[0]
             code = dump.pointer(method)
             print(f"  [{index:3}] 0x{method:X} index {method_index} code 0x{code:X} {names.get(method_index, '')}")
 

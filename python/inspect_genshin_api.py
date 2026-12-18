@@ -12,6 +12,26 @@ from inspect_genshin_types import METHOD_POINTER_ARRAY_RVA
 IMAGE_BASE = 0x140000000
 EXECUTE_TASKS_METHOD_INDEX = 20322
 
+# Il2CppClass and MethodInfo offsets. main() proves each one in code, and the
+# probe-log and memory-dump readers import them.
+CLASS_INTERFACES = 0x18
+CLASS_HIERARCHY = 0x60
+CLASS_DEFINITION = 0x68
+CLASS_METHODS = 0x90
+CLASS_CAST_CLASS = 0xA0
+CLASS_ELEMENT_CLASS = 0xAC
+CLASS_PARENT = 0xB0
+CLASS_VTABLE_COUNT = 0xBE
+CLASS_METHOD_COUNT = 0xC0
+CLASS_DEPTH = 0xC4
+CLASS_VTABLE = 0xD0
+METHOD_CLASS = 0x08
+METHOD_INDEX = 0x20
+METHOD_FLAGS = 0x2A
+METHOD_SLOT = 0x2C
+METHOD_PARAMETER_COUNT = 0x2E
+METHOD_SIZE = 0x38
+
 
 def file_offset(exe: bytes, rva: int) -> int:
     pe = struct.unpack_from("<I", exe, 0x3C)[0]
@@ -102,7 +122,7 @@ def main() -> None:
         "48 b8 21 4b d7 82 3b 5d 4d 97 49 03 40 08"))
     check_bytes(exe, 0x2063D0C, bytes.fromhex("48 8b 44 c8 08"))
     check_bytes(exe, 0x4B82F0, bytes.fromhex("0f b6 41 2f 24 08 c0 e8 03 c3"))
-    check_bytes(exe, 0x4B8310, bytes.fromhex("0f b6 41 2e c3"))
+    check_bytes(exe, 0x4B8310, bytes.fromhex(f"0f b6 41 {METHOD_PARAMETER_COUNT:02x} c3"))
 
     check_branch(exe, 0x20501C0, 0x5E140)
     check_bytes(exe, 0x4AD3F0, bytes.fromhex("55 41 57 41 56 41 54 56 57 53"))
@@ -149,20 +169,20 @@ def main() -> None:
 
     check_bytes(exe, 0x18F0, bytes.fromhex("55 41 57 41 56 41 55 41 54 56 57 53"))
     check_bytes(exe, 0x1913, bytes.fromhex("8a 81 c9 00 00 00 a8 01"))
-    check_bytes(exe, 0x19A4, bytes.fromhex("8b 86 b0 00 00 00"))
+    check_bytes(exe, 0x19A4, bytes.fromhex(f"8b 86 {CLASS_PARENT:02x} 00 00 00"))
     check_branch(exe, 0x19C9, 0x18F0)
     check_branch(exe, 0x199F, 0x28A10)
     check_branch(exe, 0x19D4, 0x498530)
-    check_bytes(exe, 0x4985E3, bytes.fromhex("4d 6b f4 38"))
-    check_bytes(exe, 0x4986E2, bytes.fromhex("48 89 73 08 44 89 43 20"))
-    check_bytes(exe, 0x1C05, bytes.fromhex("48 89 84 ce d0 00 00 00"))
+    check_bytes(exe, 0x4985E3, bytes.fromhex(f"4d 6b f4 {METHOD_SIZE:02x}"))
+    check_bytes(exe, 0x4986E2, bytes.fromhex(f"48 89 73 {METHOD_CLASS:02x} 44 89 43 {METHOD_INDEX:02x}"))
+    check_bytes(exe, 0x1C05, bytes.fromhex(f"48 89 84 ce {CLASS_VTABLE:02x} 00 00 00"))
     check_branch(exe, 0x2295, 0x4826C0)
     check_bytes(exe, 0x3177, bytes.fromhex("80 e2 fa fe c2 88 96 c9 00 00 00"))
     # The interface helper stores an array of class pointers, one per
     # interface counted by the raw byte at definition+0x44.
-    check_bytes(exe, 0x28B2C, bytes.fromhex("48 8b 46 68 0f b6 78 44"))
+    check_bytes(exe, 0x28B2C, bytes.fromhex(f"48 8b 46 {CLASS_DEFINITION:02x} 0f b6 78 44"))
     check_bytes(exe, 0x28B51, bytes.fromhex("44 8d 04 fd 00 00 00 00"))
-    check_bytes(exe, 0x28BC5, bytes.fromhex("48 87 5e 18"))
+    check_bytes(exe, 0x28BC5, bytes.fromhex(f"48 87 5e {CLASS_INTERFACES:02x}"))
     # Object allocation takes the metadata lock, passes the address of a
     # local pointer to its global slot, then releases the lock through it.
     check_bytes(exe, 0x49347B, bytes.fromhex(
@@ -181,8 +201,24 @@ def main() -> None:
     # Interface-table construction copies one 8-byte vtable entry per slot.
     # The stock Il2CppInterop VirtualInvokeData is two pointers (16 bytes).
     check_bytes(exe, 0x48278A, bytes.fromhex(
-        "48 8d 88 d0 00 00 00 48 8d 96 d0 00 00 00 44 0f b7 86 be 00 00 00 41 c1 e0 03"))
+        f"48 8d 88 {CLASS_VTABLE:02x} 00 00 00 48 8d 96 {CLASS_VTABLE:02x} 00 00 00 "
+        f"44 0f b7 86 {CLASS_VTABLE_COUNT:02x} 00 00 00 41 c1 e0 03"))
     check_branch(exe, 0x4827A4, 0x1D04370)
+    # Class creation stores 32-bit offsets from the class base: its own at the
+    # element and cast class, and its parent's.
+    check_bytes(exe, 0x4AE518, bytes.fromhex(
+        f"48 8b 0d 11 89 5a 05 8b 01 44 89 f1 29 c1 41 89 8e {CLASS_ELEMENT_CLASS:02x} 00 00 00 "
+        f"41 89 8e {CLASS_CAST_CLASS:02x} 00 00 00"))
+    check_rip(exe, 0x4AE518, 7, 0x5A56E30)
+    check_bytes(exe, 0x4AE5C8, bytes.fromhex(f"48 8b 0d 61 88 5a 05 2b 01 41 89 86 {CLASS_PARENT:02x} 00 00 00"))
+    check_rip(exe, 0x4AE5C8, 7, 0x5A56E30)
+    # is_subclass_of compares the parent with hierarchy[parent depth - 1].
+    check_bytes(exe, 0x4998B3, bytes.fromhex(
+        f"44 0f b6 82 {CLASS_DEPTH:02x} 00 00 00 44 38 81 {CLASS_DEPTH:02x} 00 00 00 72 0d "
+        f"48 8b 49 {CLASS_HIERARCHY:02x} b0 01 4a 39 54 c1 f8"))
+    # Virtual dispatch tests the flags for virtual and indexes the vtable by the slot.
+    check_bytes(exe, 0x481B9A, bytes.fromhex(f"0f b7 52 {METHOD_FLAGS:02x} 83 e2 60 66 83 fa 40"))
+    check_bytes(exe, 0x481BC7, bytes.fromhex(f"44 0f b7 48 {METHOD_SLOT:02x}"))
 
     check_bytes(exe, 0x4B8260, bytes.fromhex("48 8b 01 c3"))
     check_branch(exe, 0x49270, 0x490840)
@@ -193,11 +229,11 @@ def main() -> None:
     check_bytes(exe, 0x496CB0, bytes.fromhex("55 41 57 41 56 41 55 41 54 56 57 53"))
     check_bytes(exe, 0x4AD2B0, bytes.fromhex(
         "55 41 56 56 57 53 48 83 ec 30 48 8d 6c 24 30 48 c7 45 f8 fe ff ff ff 48 8b 02 48 85"))
-    check_bytes(exe, 0x4AD300, bytes.fromhex("0f b7 81 c0 00 00 00"))
-    check_bytes(exe, 0x4AD30C, bytes.fromhex("48 83 b9 90 00 00 00 00"))
+    check_bytes(exe, 0x4AD300, bytes.fromhex(f"0f b7 81 {CLASS_METHOD_COUNT:02x} 00 00 00"))
+    check_bytes(exe, 0x4AD30C, bytes.fromhex(f"48 83 b9 {CLASS_METHODS:02x} 00 00 00 00"))
     check_branch(exe, 0x36B80, 0x36B90)
     check_bytes(exe, 0x36B90, bytes.fromhex("55 41 56 56 57 53 48 83 ec 30 48 8d"))
-    check_bytes(exe, 0x36C09, bytes.fromhex("8b bf b0 00 00 00 48 85 ff 74 0c 48 8b 05"))
+    check_bytes(exe, 0x36C09, bytes.fromhex(f"8b bf {CLASS_PARENT:02x} 00 00 00 48 85 ff 74 0c 48 8b 05"))
     check_rip(exe, 0x36C14, 7, 0x5A56E30)
     check_bytes(exe, 0x36C1B, bytes.fromhex("48 03 38"))
 
@@ -257,6 +293,10 @@ def main() -> None:
     print("0x3530: class setup uses the same lock-slot pattern around 0x47f6a0")
     print("0x48278a: vtable builder copies the parent vtable from class+0xd0 in 8-byte slots, "
           "counted by the u16 at class+0xbe")
+    print("0x4ae518/0x4ae5c8: class creation stores the class's own 32-bit offset at +0xac (element class) "
+          "and +0xa0 (cast class), and its parent's at +0xb0")
+    print("0x4998b3: is_subclass_of reads the depth byte at class+0xc4 and the hierarchy array at class+0x60")
+    print("0x481b9a: virtual dispatch reads MethodInfo flags at +0x2a and the vtable slot at +0x2c")
     print("0x4b8260: returns the first pointer from its argument; class-to-image getter")
     print("0x49270: jumps to 0x490840, which tests class+0xc8 and decodes the namespace; class namespace getter")
     print("0x26ea0: jumps to the image, namespace and class-name lookup at 0x496cb0")
