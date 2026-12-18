@@ -401,7 +401,7 @@ def main() -> None:
     parser.add_argument("api_json", type=Path, help="the --all-images export from export_genshin_metadata.py")
     parser.add_argument("out_dir", type=Path)
     parser.add_argument("--usages", type=Path, help="output of decode_genshin_usages.py, to name classes from literals")
-    parser.add_argument("--literals", type=Path, help="gi-stringliteral's JSON output for the same build")
+    parser.add_argument("--literals", type=Path, help="output of decode_genshin_literals.py for the same build")
     parser.add_argument("--generics", type=Path, help="output of decode_genshin_generic_classes.py, to name Excel row classes")
     args = parser.parse_args()
     if (args.usages is None) != (args.literals is None):
