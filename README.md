@@ -4,17 +4,19 @@ Offline tools that decode Genshin Impact's IL2CPP metadata and turn it into file
 
 ## Supported game build
 
-The scripts check their inputs against the game 7.2 build, released on November 4, 2026, before reading them.
+The scripts check their inputs against the game 7.3 build, released on December 18, 2026, before reading them.
 
 | File | Size (bytes) | SHA-256 |
 |---|---|---|
-| `GenshinImpact.exe` | 451,130,280 | `b3001fc110b63e0e0ce24a77386e71d0eefaffaae244ea0c72645a659cb5ea6e` |
-| `global-metadata.dat` | 83,644,132 | `4ed10538735861ad87b027d30039e2afb92e334f1b4de4f643e17c9c79d19fd7` |
-| `startup-metadata.dat` | 4,116,228 | `2a5fe7adbeb7cba81db69d7c62dee3536615e5b77efa0514c464e9c9e72d93c0` |
+| `GenshinImpact.exe` | 365,295,016 | `c4710d789c15879e99c9239d96ed2b8f78fe4d500bfac5e626e50dc63de8b7dc` |
+| `global-metadata.dat` | 85,309,540 | `f1f5748ad1b7b79a921d19cf221f1bdf662ba37a1288fb177c66abe74f523e8e` |
+| `startup-metadata.dat` | 4,207,248 | `6bc5524fab289afcfbe1b50a99057e5da819d0f6b015bd25a92ae8f8fe4ae9e9` |
 
-The `7.1` branch holds the tools for the previous build.
+The `7.2` and `7.1` branches hold the tools for the previous builds.
 
-A new game build re-rolls every obfuscation constant, and can change formulas, header and record field offsets, and the order of record fields. The build constants live in `python/decode_genshin_strings.py`, `python/inspect_genshin_images.py`, `python/inspect_genshin_types.py`, `python/decode_genshin_usages.py`, `python/decode_genshin_generic_classes.py`, and `python/inspect_genshin_generic_insts.py`. The anchors in `python/export_genshin_metadata.py` and the code checks in `python/inspect_genshin_api.py` also name indices and addresses of one build.
+A new game build re-rolls every obfuscation constant, and can change formulas, header and record field offsets, and the order of record fields. The build constants live in `python/decode_genshin_strings.py`, `python/inspect_genshin_images.py`, `python/inspect_genshin_types.py`, `python/decode_genshin_usages.py`, `python/decode_genshin_literals.py`, `python/decode_genshin_generic_classes.py`, and `python/inspect_genshin_generic_insts.py`. The anchors in `python/export_genshin_metadata.py` and the code checks in `python/inspect_genshin_api.py` also name indices and addresses of one build. A build can also reorder a class's fields: 7.3 lists the fields of about a fifth of mscorlib's classes in another order than 7.2. Field order and offsets never carry over from an older build.
+
+The native runtime checks, `python/inspect_genshin_api.py`, `python/analyze_genshin_injector_layout.py` and the scripts in `ghidra/`, still name the 7.2 build's code addresses and are not ported to 7.3 yet.
 
 ## Layout
 
@@ -40,7 +42,7 @@ The commands need Python 3.10 or later and the .NET 9 SDK.
      out/GenshinUnityAPI.json --system-libraries --unity-engine
    ```
 
-   Replace `--system-libraries --unity-engine` with `--all-images` to export all 75 images. See `docs/GenshinAllMetadata.md`.
+   Replace `--system-libraries --unity-engine` with `--all-images` to export all 77 images. See `docs/GenshinAllMetadata.md`.
 
 2. Build the dummy assemblies and the interop wrappers.
 
@@ -66,14 +68,10 @@ From the metadata export alone, it names compiler-generated members of iterator,
 
 String literals name about 2,200 classes. The ability configs and several other class families override a method that returns the class's own name, and each Excel row class is named after the data file its loader reads. These rules need three more inputs:
 
-1. Recover the string literals with the third-party [gi-stringliteral](https://github.com/kuma-dayo/gi-stringliteral) at commit `1008fd7`, the version tested with this build. It needs `capstone`.
+1. Decrypt the string literals. The output has the format of the third-party [gi-stringliteral](https://github.com/kuma-dayo/gi-stringliteral), which cannot read this build.
 
    ```sh
-   git clone https://github.com/kuma-dayo/gi-stringliteral out/gi-stringliteral
-   git -C out/gi-stringliteral checkout 1008fd7
-   python3 -m venv out/venv && out/venv/bin/pip install capstone
-   out/venv/bin/python out/gi-stringliteral/recover_string_literals.py game/global-metadata.dat game/GenshinImpact.exe \
-     -o out/literals.json
+   python3 python/decode_genshin_literals.py game/GenshinImpact.exe game/global-metadata.dat out/literals.json
    ```
 
 2. Decode which literals, classes, methods and fields each method uses.
